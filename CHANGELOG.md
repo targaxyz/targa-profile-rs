@@ -35,12 +35,18 @@ All notable changes to this crate are documented here. The format is based on
   a payment detail is reported once, as the payment detail. Payment details
   are never checked as look-alikes.
 - `ProfileOptions::payments` (on by default).
-- Risk rules: a request for a recovery phrase, gift-card codes or bank
-  details makes a profile `medium`, and `high` with wording. `Low` wording
-  next to a payment detail is raised to `Medium` (reason `payment_detail`).
+- Risk rules: payment details never raise the risk on their own (an IBAN
+  for invoices, a warning that names a recovery phrase); a request for a
+  recovery phrase, gift-card codes or bank details makes wording at
+  `Medium` a `high` risk. Phishing wording at `Low` that threatens the
+  account or asks to verify is raised to `Medium` when the profile carries
+  a link (reason `phishing_link`), as the link sits in its own field.
 - Measured: `scam_profiles_2.json` 51.7% → 88.3% of expected categories
-  found (70.8% at `Medium` or more), honest profiles at `medium` or more
-  1 of 287 and 1 of 120.
+  found (66.7% at `Medium` or more), honest profiles at `medium` or more
+  1 of 287 and 1 of 120. On a third set from another writer (300 scam and
+  300 honest profiles, split in halves and tuned on both in turn): risk
+  `medium` or more for 60.7% and 78.0% of scam profiles, 1.3% and 0.7% of
+  honest ones.
 
 ## [0.1.2] - 2026-12-11
 

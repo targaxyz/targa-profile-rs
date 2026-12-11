@@ -43,8 +43,10 @@ pub(crate) fn payment(finding: &Finding) -> bool {
     finding.kind == Kind::Contact && finding.label.starts_with("payment_")
 }
 
-/// A request that pays a scammer whatever is said around it: a recovery
-/// phrase, gift-card codes, bank or card details.
+/// Payment details that pay a scammer when the wording asks for them: a
+/// recovery phrase, gift-card codes, bank or card details. They raise the
+/// risk only together with scam wording: alone they are as common in
+/// honest profiles (an IBAN for invoices, a warning that quotes a phrase).
 fn payment_request(finding: &Finding) -> bool {
     matches!(
         finding.label.as_str(),
@@ -323,17 +325,19 @@ fn wording(fields: &[Field<'_>], options: &ProfileOptions, found: &mut Found) {
     // Wording of two kinds, each at medium or more on its own: the profile
     // is built around a scam.
     let several = new.iter().filter(|f| counts(f)).count() >= 2;
-    // A payment detail turns low wording into an ask: a wallet next to
-    // "guaranteed daily profit" is where the money goes.
-    let pays = found.findings.iter().any(payment);
+    // Phishing wording (a threat to the account or a step to verify) sends
+    // the reader to a link; in a profile the link sits in its own field,
+    // where the wording cannot see it.
+    let linked = found.findings.iter().any(|f| f.kind == Kind::Link);
     for finding in &mut new {
         let held = finding.has_reason("quoted") || finding.has_reason("warning_context");
-        if pays && !held && finding.confidence == Confidence::Low {
+        let anchored = finding.has_reason("signal_account_threat") || finding.has_reason("signal_verify_action");
+        if linked && !held && anchored && finding.label == "phishing" && finding.confidence == Confidence::Low {
             finding.confidence = Confidence::Medium;
             add_reason(
                 finding,
-                "payment_detail",
-                "The profile also gives a way to pay: a wallet, a payment handle or a card.",
+                "phishing_link",
+                "The profile also carries a link, where phishing wording sends the reader.",
             );
         }
     }
@@ -372,12 +376,7 @@ fn risk(findings: &[Finding]) -> Risk {
         || (pay_request && wording)
     {
         Risk::High
-    } else if wording_at(Confidence::Medium)
-        || lookalike_at(Confidence::Medium)
-        || name_contact
-        || from_qr
-        || pay_request
-    {
+    } else if wording_at(Confidence::Medium) || lookalike_at(Confidence::Medium) || name_contact || from_qr {
         Risk::Medium
     } else if findings.is_empty() {
         Risk::None

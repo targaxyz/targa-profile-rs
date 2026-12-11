@@ -120,7 +120,7 @@ across the whole profile:
 
 | Rule | Confidence | Reason |
 |---|---|---|
-| Wording at `Low` (not quoted, not warned against) and a payment detail anywhere in the profile | `Medium` | `payment_detail` |
+| Phishing wording at `Low` that threatens the account or asks to verify (not quoted, not warned against), and a link anywhere in the profile | `Medium` | `phishing_link` |
 | Wording of two or more categories, each at `Medium` or more | `High` | `several_categories` |
 
 A contact or payment detail in the display name is `High` (a bare @handle
@@ -135,7 +135,7 @@ by this rule, first match wins. "Wording" means a wording finding at
 | Risk | When |
 |---|---|
 | `high` | Wording at `High`; a look-alike at `High`; wording together with a `High` contact in the name, a contact or link from a QR code, or a request for a recovery phrase, gift-card codes or bank details. |
-| `medium` | Wording at `Medium`; a look-alike at `Medium`; a `High` contact in the name; a contact or link from a QR code; a request for a recovery phrase, gift-card codes or bank details at `Medium` or more. |
+| `medium` | Wording at `Medium`; a look-alike at `Medium`; a `High` contact in the name; a contact or link from a QR code. |
 | `low` | Any other finding: a link, a phone number or a wallet in the bio, fancy letters, `Low` wording. |
 | `none` | No findings. |
 
@@ -148,9 +148,9 @@ Measured on the corpora under `tests/` (see [Limits](#limits)):
 | Corpus | Profiles | 0.2.0 | 0.1 |
 |---|---|---|---|
 | `innocent_profiles.json` | 287 honest (en, es, pt, ru, zh) | risk `medium` or `high`: 1 (0.3%) | 0 |
-| `scam_profiles.json` | 280 scams, 34% disguised | expected category at `Medium` or more: 85.4%, at any level: 97.6%; risk `medium` or `high`: 87.1% | found 95.1% (any level); risk 93.6% |
+| `scam_profiles.json` | 280 scams, 34% disguised | expected category at `Medium` or more: 83.3%, at any level: 95.5%; risk `medium` or `high`: 85.7% | found 95.1% (any level); risk 93.6% |
 | `innocent_profiles_2.json` | 120 honest, built to be hard | risk `medium` or `high`: 1 (0.8%) | 1 (0.8%) |
-| `scam_profiles_2.json` | 120 scams, 44% disguised | expected category at `Medium` or more: 70.8%, at any level: 88.3%; risk `medium` or `high`: 71.7% | found 51.7%; risk 37.5% |
+| `scam_profiles_2.json` | 120 scams, 44% disguised | expected category at `Medium` or more: 66.7%, at any level: 88.3%; risk `medium` or `high`: 68.3% | found 51.7%; risk 37.5% |
 
 Both pairs were written by people who had not seen the rules. In 0.1 the
 second scam file was held out, and 51.7% was the honest estimate on new
@@ -222,9 +222,9 @@ Said plainly:
   in any language.
 - **Payment details are reported, not judged.** A wallet or a PayPal link
   in an honest bio (donations, a shop) is a finding at `High` that keeps
-  the risk at `low` on its own; it raises the risk only together with
-  wording, or when it is a request for a recovery phrase, gift-card codes
-  or bank details.
+  the risk at `low` on its own, as does a recovery phrase or bank details
+  named in a warning; payment details raise the risk only together with
+  wording at `Medium` or more.
 - **Fields are cut.** Display name 512 bytes, username 256, headline 1,024,
   bio 8,192, the links 8,192 (joined by line breaks); the rest is not read
   (`MAX_DISPLAY_NAME` and the other constants). Spans stay valid on the full

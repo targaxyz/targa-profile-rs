@@ -79,11 +79,12 @@ fn wording_confidence_follows_the_rule() {
     assert_eq!(wording.confidence, Confidence::Medium);
     assert_eq!(found.risk, Risk::Medium);
 
-    // Low wording and a way to pay: medium.
+    // Low wording and a way to pay: a payment detail does not raise the
+    // wording or the risk.
     let found = report(&Profile::new().bio("free usdt, wallet TJCnKsPa7y5okkXvQAidZBzqx3QyQ6sxMW"));
     let wording = found.findings.iter().find(|f| f.kind == Kind::Wording).unwrap();
-    assert_eq!(wording.confidence, Confidence::Medium);
-    assert!(wording.has_reason("payment_detail"));
+    assert_eq!(wording.confidence, Confidence::Low);
+    assert_eq!(found.risk, Risk::Low);
 
     // Two categories: high.
     let found = report(&Profile::new().bio("guaranteed profit. Earn $300/day from home with simple tasks"));
@@ -95,7 +96,7 @@ fn wording_confidence_follows_the_rule() {
     assert_eq!(found.risk, Risk::High);
 
     // Strong wording alone: high.
-    let found = report(&Profile::new().bio("lucro garantido"));
+    let found = report(&Profile::new().bio("lucro garantido de 20% ao dia"));
     assert_eq!(found.findings[0].confidence, Confidence::High);
     assert_eq!(found.risk, Risk::High);
 }
@@ -120,10 +121,14 @@ fn payment_details() {
         .iter()
         .any(|f| f.label == "payment_paypal" && f.value == "ana_demo"));
 
-    // Asking for a recovery phrase is medium on its own.
+    // Asking for a recovery phrase, with the wording of the ask: medium or
+    // more. A recovery phrase alone (a warning that names one) is not.
     let found = report(&Profile::new().bio("Wallet support. Enter your 12-word recovery phrase to verify your wallet"));
     assert!(found.findings.iter().any(|f| f.label == "payment_seed_phrase"));
     assert!(found.risk >= Risk::Medium);
+
+    let found = report(&Profile::new().bio("Never type your 12-word recovery phrase into any site."));
+    assert!(found.risk <= Risk::Low);
 
     // A wallet is not a look-alike of a protected name.
     let options = ProfileOptions::new().protected(Protected::new(["binance"]));
