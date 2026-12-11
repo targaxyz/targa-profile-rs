@@ -5,7 +5,7 @@
 [![docs.rs](https://docs.rs/targa-profile/badge.svg)](https://docs.rs/targa-profile)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Check a user profile for the marks of spam, scams and abuse: contacts parked in the name, disguised text, look-alikes of names you protect, scam wording in five languages and QR codes in the avatar, in Rust.
+Check a user profile for the marks of spam, scams and abuse: contacts parked in the name, disguised text, look-alikes of names you protect, scam wording in five languages, payment details and QR codes in the avatar, in Rust.
 
 A scam account often says what it is before it sends a single message. The
 display name carries a WhatsApp number, the bio promises "guaranteed 30%
@@ -70,11 +70,11 @@ breaks. Findings come by field, in the order of the table, then by place.
 
 | Field | Checked for |
 |---|---|
-| `display_name` | Contacts and links (reason `contact_in_name`, raised confidence), disguised text, look-alike of a protected name, scam wording. |
-| `username` | Phone numbers and messenger links in it (`contact_in_name`), disguised text, look-alike of a protected username. A plain @handle is not reported: a username is one. |
-| `headline` | Contacts, links, disguised text, scam wording. |
-| `bio` | Contacts, links, disguised text, scam wording. |
-| `links` | Links (with the app they lead to), look-alike domains. |
+| `display_name` | Contacts, payment details and links (reason `contact_in_name`, raised confidence), disguised text, look-alike of a protected name, scam wording. |
+| `username` | Phone numbers, payment details and messenger links in it (`contact_in_name`), disguised text, look-alike of a protected username. A plain @handle is not reported: a username is one. |
+| `headline` | Contacts, payment details, links, disguised text, scam wording. |
+| `bio` | Contacts, payment details, links, disguised text, scam wording. |
+| `links` | Links (with the app they lead to), payment links, look-alike domains. |
 | `avatar` | With the `qr` feature: QR codes, and the contacts and links in them (reason `in_qr_code`, no span). |
 
 Handles, emails and link hosts found anywhere are also checked against the
@@ -85,92 +85,86 @@ Each check comes from a Targa tool:
 [targa-links](https://github.com/targaxyz/targa-links-rs) (`Kind::Link`),
 [targa-unmask](https://github.com/targaxyz/targa-unmask-rs) (`Kind::Disguise`),
 [targa-lookalike](https://github.com/targaxyz/targa-lookalike-rs) (`Kind::Lookalike`),
-[targa-qr](https://github.com/targaxyz/targa-qr-rs) (`Kind::QrCode`), and
-this crate's own wording rules (`Kind::Wording`). Their labels and reason
-codes are documented there. Contacts and links are looked for in the text as
+[targa-qr](https://github.com/targaxyz/targa-qr-rs) (`Kind::QrCode`),
+[targa-wording](https://github.com/targaxyz/targa-wording-rs) (`Kind::Wording`) and
+[targa-payments](https://github.com/targaxyz/targa-payments-rs) (`Kind::Contact`
+with a `payment_` label: checked crypto addresses, recovery phrases, payment
+handles and links, gift-card requests, IBANs, masked card numbers, requests
+for bank details). Their labels and reason codes are documented there. When a
+contact is also a payment detail (the phone of a Zelle account), only the
+payment detail is reported. Contacts and links are looked for in the text as
 written and again once disguises are undone ("ｗｈａｔｓａｐｐ", "t . me");
 one found only the second way gets the reason `found_after_unmasking` and a
 span in the original text.
 
 ## Scam wording
 
-A wording finding has `kind: Kind::Wording`, `label` set to the category,
-`value` set to the phrase as matched (in plain, unmasked form), a span in the
-field, and the reason `wording_<category>` with a plain sentence.
-
-| Category | What it covers | en | es | pt | ru | zh |
-|---|---|---|---|---|---|---|
-| `investment` | Guaranteed returns, crypto and forex signals, "account managers", "DM me to earn", invest X get Y, copy trading, cloud mining, fund recovery | 103 | 59 | 63 | 56 | 39 |
-| `romance` | The stock personas (widower, officer or doctor abroad, oil rig, ship) — counted only with a request to talk elsewhere | 60 | 35 | 30 | 36 | 24 |
-| `job` | Pay for likes or simple tasks, "earn $X/day from home", recruiters who move you to WhatsApp or Telegram, reshipping, upfront fees | 97 | 46 | 46 | 48 | 35 |
-| `giveaway` | Free money or crypto, airdrops, prizes won, send X get 2X | 60 | 32 | 34 | 33 | 25 |
-| `adult` | Escort and explicit-service adverts, in plain words | 47 | 29 | 32 | 26 | 21 |
-| `account_sale` | Selling or buying accounts, followers, likes, logins | 49 | 22 | 25 | 25 | 22 |
-
-The numbers are phrases per language (1,259 in all). Phrases are matched on
-the unmasked text, so fancy letters, spaced letters, leetspeak, look-alike
-letters and invisible characters do not hide them. They are matched as
-whole words and never as a single common word: every phrase has at least
-two words (or two Chinese characters, used only for terms with no honest
-use). A phrase does not cross a sentence break. Each language file also
-holds:
-
-- **negations**: a phrase right after "no", "not", "never", "sin", "não",
-  "не", "不" and the like is skipped ("no guaranteed returns");
-- **asks**: requests to talk elsewhere ("I rarely come here", "text me on",
-  "пиши в телеграм", "加我微信"), which `romance` needs;
-- **warnings**: words that warn against scams ("red flags", "sinal de golpe",
-  "请远离"). In a field with a warning, phrases are reported with the reason
-  `warning_context`; a phrase between quotation marks gets the reason
-  `quoted`. Both stay at `Low` and do not count for the risk or for
-  `categories()`.
+The name, headline and bio are read together by
+[targa-wording](https://github.com/targaxyz/targa-wording-rs): ten
+categories (`investment`, `job`, `romance`, `giveaway`, `marketplace`,
+`impersonation`, `phishing`, `adult`, `account_sale`, `extortion`), in
+English, Spanish, Portuguese, Russian and Chinese, from weighted signal
+families rather than fixed phrases, so a persona in the headline and a
+request in the bio make one romance finding. A wording finding has
+`kind: Kind::Wording`, `label` set to the category, `value` the terms that
+counted, a span in the field where they weigh most, and the reasons
+`wording_<category>` and `signal_<family>`. Wording in quotation marks or
+in a text that warns against scams carries `quoted` or `warning_context`
+and stays at `Low`. targa-wording's README describes the families, scores
+and thresholds.
 
 ## Confidence and risk
 
-A wording phrase starts at `Low`. Then, across the whole profile:
+A wording finding comes with the confidence targa-wording gives it. Then,
+across the whole profile:
 
 | Rule | Confidence | Reason |
 |---|---|---|
-| The phrase is marked strong in the data ("guaranteed profit", "incall outcall", "稳赚不赔") | `High` | `strong_phrase` |
-| Phrases of two or more categories | `High` | `several_categories` |
-| A way to reach the person elsewhere: any contact other than a bare @handle, any link, a QR code | at least `Medium` | `off_platform_contact` |
-| Two phrases of the same category | at least `Medium` | `repeated_wording` |
+| Wording at `Low` (not quoted, not warned against) and a payment detail anywhere in the profile | `Medium` | `payment_detail` |
+| Wording of two or more categories, each at `Medium` or more | `High` | `several_categories` |
 
-A contact in the display name is `High` (a bare @handle `Medium`); in the
-username a phone number is raised one level and a messenger `High`. A link
-in the display name is raised one level. All carry `contact_in_name`.
+A contact or payment detail in the display name is `High` (a bare @handle
+`Medium`); in the username a phone number is raised one level and a
+messenger `High`. A link in the display name is raised one level. All carry
+`contact_in_name`.
 
 `report.risk` is worked out from the findings kept after `min_confidence`,
-by this rule, first match wins:
+by this rule, first match wins. "Wording" means a wording finding at
+`Medium` or more; `Low` wording does not count.
 
 | Risk | When |
 |---|---|
-| `high` | A wording finding at `High`; a look-alike at `High`; wording together with a `High` contact in the name; wording together with a contact or link from a QR code. |
-| `medium` | A wording finding at `Medium`; a look-alike at `Medium`; a `High` contact in the name; a contact or link from a QR code. |
-| `low` | Any other finding: a link, a phone number in the bio, fancy letters, one phrase on its own. |
+| `high` | Wording at `High`; a look-alike at `High`; wording together with a `High` contact in the name, a contact or link from a QR code, or a request for a recovery phrase, gift-card codes or bank details. |
+| `medium` | Wording at `Medium`; a look-alike at `Medium`; a `High` contact in the name; a contact or link from a QR code; a request for a recovery phrase, gift-card codes or bank details at `Medium` or more. |
+| `low` | Any other finding: a link, a phone number or a wallet in the bio, fancy letters, `Low` wording. |
 | `none` | No findings. |
 
 The risk is a ranking aid for a review queue, not a verdict: `high` is where
 a person should look first. `ProfileReport` also has `max_confidence()`,
-`by_field()` and `categories()`.
+`by_field()` and `categories()` (the categories found at `Medium` or more).
 
 Measured on the corpora under `tests/` (see [Limits](#limits)):
 
-| Corpus | Profiles | Result |
-|---|---|---|
-| `innocent_profiles.json` | 287 honest (en, es, pt, ru, zh) | risk `medium` or `high`: 0 |
-| `scam_profiles.json` | 280 scams, 34% disguised | expected category found: 95.1%; risk `medium` or `high`: 93.6% |
-| `innocent_profiles_2.json` (used once for tuning) | 120 honest, built to be hard | risk `medium` or `high`: 1 (0.8%) |
-| `scam_profiles_2.json` (held out) | 120 scams, 44% disguised | expected category found: 51.7%; risk `medium` or `high`: 37.5% |
+| Corpus | Profiles | 0.2.0 | 0.1 |
+|---|---|---|---|
+| `innocent_profiles.json` | 287 honest (en, es, pt, ru, zh) | risk `medium` or `high`: 1 (0.3%) | 0 |
+| `scam_profiles.json` | 280 scams, 34% disguised | expected category at `Medium` or more: 85.4%, at any level: 97.6%; risk `medium` or `high`: 87.1% | found 95.1% (any level); risk 93.6% |
+| `innocent_profiles_2.json` | 120 honest, built to be hard | risk `medium` or `high`: 1 (0.8%) | 1 (0.8%) |
+| `scam_profiles_2.json` | 120 scams, 44% disguised | expected category at `Medium` or more: 70.8%, at any level: 88.3%; risk `medium` or `high`: 71.7% | found 51.7%; risk 37.5% |
 
-The first pair was written by people who had not seen the rules; the first
-run on it found 65.2% with no false alarm, and the misses then led to more
-phrases. The second pair was written later, again without the rules, and
-its scam profiles were never used to tune them: about half is what to expect on
-scam text the rules were not built around. Its honest profiles were used
-once (10 of 120 were raised by people quoting scam phrases to warn against
-them, which led to the `quoted` and `warning_context` rules), so they are
-not held out any more: only `scam_profiles_2.json` is.
+Both pairs were written by people who had not seen the rules. In 0.1 the
+second scam file was held out, and 51.7% was the honest estimate on new
+scam text. In 0.2.0 the wording comes from targa-wording, whose rules were
+written with all four files in view, so these figures show what was
+learnt, not a held-out estimate. targa-wording measured itself once on a
+set-aside corpus written before its rules: 91.0% of scam texts found, 72%
+at `Medium` or more, and 1.5% of hard honest texts at `Medium` or more.
+In 0.1 a phrase on its own counted; in 0.2.0 only wording at `Medium` or
+more counts, which is why "any level" and "at `Medium` or more" differ.
+
+The two honest profiles at `medium` are listed in `tests/corpus.rs` with
+the reason: a shop that pays per shared order and gives a WeChat number, and
+an adviser naming a monthly yield with a WhatsApp number.
 
 The corpora are kept in [targa-testdata](https://github.com/targaxyz/targa-testdata), which holds the same files for every port of the tools; `tests/` carries a byte-for-byte copy.
 
@@ -203,6 +197,7 @@ assert!(report.findings.iter().any(|f| f.kind == targa_profile::Kind::Lookalike)
 | `contacts` | `true` | Report contacts. Contacts still count for wording confidence when off. |
 | `links` | `true` | Report links; still counted when off. |
 | `wording` | `true` | Report scam wording. |
+| `payments` | `true` | Report payment details; still counted when off. |
 | `qr`, `qr_options` | `true`, defaults | With the `qr` feature: scan the avatar, with targa-qr's limits and time budget (250 ms by default). |
 | `min_confidence` | `Low` | Leave out findings below this. |
 
@@ -213,22 +208,23 @@ assert!(report.findings.iter().any(|f| f.kind == targa_profile::Kind::Lookalike)
 
 Said plainly:
 
-- **Wording is phrase lists.** A scam written in words not on the list is
-  not found: on the held-out corpus about half the scam profiles had no
-  phrase the rules know. Emoji between letters ("pr💋vate"), slang that
-  changes monthly and text in images are not read.
-- **Honest profiles can match.** A financial adviser writing "guaranteed
-  returns" without a negation, a dating profile of a widower who works on a
-  ship and gives a WhatsApp number. Quotation marks and warning words cover
-  people who quote scam phrases; a scammer can add a warning word to hold
-  their own phrases at `Low` (the contacts and links still count).
-- **Negations are near words only.** "no", "never" and the like up to four
-  words before (two Chinese characters); "I'd never say guaranteed
-  returns" is caught, longer sentences are not.
+- **Wording is word lists with weights.** Scam text in words none of the
+  families know is missed: on targa-wording's set-aside corpus about one
+  scam text in ten. Emoji between letters ("pr💋vate"), slang that changes
+  monthly and text in images are not read.
+- **Honest profiles can match.** A financial adviser naming a yield and a
+  WhatsApp number, a shop paying per shared order. Quotation marks and
+  warning words cover people who quote scam wording; a scammer can add a
+  warning word to hold their own wording at `Low` (contacts, links and
+  payment details still count).
 - **Five languages for wording.** English, Spanish, Portuguese, Russian,
-  Chinese. Contacts, links, disguises and look-alikes work in any language.
-- **No language detection.** Every language's phrases are tried on every
-  field.
+  Chinese. Contacts, links, payment details, disguises and look-alikes work
+  in any language.
+- **Payment details are reported, not judged.** A wallet or a PayPal link
+  in an honest bio (donations, a shop) is a finding at `High` that keeps
+  the risk at `low` on its own; it raises the risk only together with
+  wording, or when it is a request for a recovery phrase, gift-card codes
+  or bank details.
 - **Fields are cut.** Display name 512 bytes, username 256, headline 1,024,
   bio 8,192, the links 8,192 (joined by line breaks); the rest is not read
   (`MAX_DISPLAY_NAME` and the other constants). Spans stay valid on the full
@@ -243,10 +239,8 @@ No function panics and there is no `unsafe` code. Every check is linear in
 the text it reads and the fields are cut, so a profile takes a bounded
 time: `tests/pathological.rs` runs every field at twice its limit with
 inputs chosen to be slow, and `fuzz/` holds a fuzz target (`cargo +nightly
-fuzz run scan_profile`; 400,000 runs in 60 s found nothing). Wording rules
-are matched without regular expressions: each word of the text is compared
-with the few phrases that can start there, and a gap skips at most two
-words.
+fuzz run scan_profile`; 200,000 runs in 60 s found nothing). No check
+uses regular expressions.
 
 ## Dependencies
 
@@ -254,61 +248,29 @@ words.
 - [`targa-unmask`](https://github.com/targaxyz/targa-unmask-rs),
   [`targa-contacts`](https://github.com/targaxyz/targa-contacts-rs),
   [`targa-links`](https://github.com/targaxyz/targa-links-rs),
-  [`targa-lookalike`](https://github.com/targaxyz/targa-lookalike-rs): the
+  [`targa-lookalike`](https://github.com/targaxyz/targa-lookalike-rs),
+  [`targa-wording`](https://github.com/targaxyz/targa-wording-rs),
+  [`targa-payments`](https://github.com/targaxyz/targa-payments-rs): the
   checks this crate combines.
 - [`targa-qr`](https://github.com/targaxyz/targa-qr-rs), optional (`qr`):
   QR codes in the avatar; it brings image decoding and needs Rust 1.85.1.
 - [`serde`](https://crates.io/crates/serde), optional (`serde`): read
   profiles from JSON, write reports.
 
-No regular expression engine and no JSON crate: the reader for the rule
-files (`src/json.rs`) is part of the crate. `serde_json` and `qrcode` are
-used by the tests only.
+No regular expression engine and no JSON crate. `serde_json` and `qrcode`
+are used by the tests only.
 
 ## Data files
 
-The wording rules are data. They live under `data/wording/`, are embedded
-when the crate is built, and are checked by the build script: a mistake
-fails the build with the file and the phrase. **Adding a language or a
-phrase needs no Rust**: edit or add a file, add profiles to the corpora,
-run `cargo test`.
-
-**`data/wording/categories.json`** lists the categories: for each, a
-`detail` sentence (the reason's text) and `needs_ask` (true when the
-category counts only with a request to talk elsewhere). A new category is a
-new entry here; add it to `CATEGORIES` in `src/lib.rs` too.
-
-**`data/wording/<language>.json`**, one per language, file named after its
-`language` code:
-
-| Key | Holds |
-|---|---|
-| `version` | Always 1. |
-| `language` | The code, the same as the file name. |
-| `negations` | Single words that deny a phrase right after them. |
-| `asks` | Phrases that ask to talk elsewhere. |
-| `warnings` | Phrases that warn against scams. |
-| `phrases` | For each category, its phrases. |
-| `strong` | For each category, phrases that alone give `High`. |
-
-A phrase is words separated by spaces, compared after unmasking (lower
-case, accents dropped, "ё" read as "е"), so write it plainly. Three marks:
-
-- `word*`: any word that starts with the stem (at least four letters):
-  `гарантированн* доход*`, `ganancia* garantizada*`;
-- `{n}`: any number, digits only, "1,500" and "50 000" included; a
-  currency sign before or after is skipped: `earn {n} per day`, `日赚{n}`;
-- `~`: up to two words of any kind, never across a negation:
-  `guaranteed ~ profit*`.
-
-Chinese is written without spaces and matched character by character.
+The wording rules live in targa-wording (`data/families.json`,
+`data/categories.json`, `data/lexicon/`) and the payment rules in
+targa-payments (`data/payments.json`); this crate holds no rule files.
 
 **The corpora** under `tests/` are JSON arrays of
 `{"id", "lang", "profile": {"display_name", "username", "headline", "bio", "links"}}`,
 plus `"role"` and `"why"` for honest profiles and `"expect"` (the
 categories) and `"disguise"` for scams. They are plain JSON so that the
-Python and JavaScript packages can replay them. When you add phrases, add
-profiles of both kinds.
+Python and JavaScript packages can replay them.
 
 ## Development
 

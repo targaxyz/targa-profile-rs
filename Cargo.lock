@@ -579,8 +579,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "targa-payments"
+version = "0.1.0"
+dependencies = [
+ "targa-finding",
+ "targa-unmask",
+]
+
+[[package]]
 name = "targa-profile"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "qrcode",
  "serde",
@@ -589,8 +597,10 @@ dependencies = [
  "targa-finding",
  "targa-links",
  "targa-lookalike",
+ "targa-payments",
  "targa-qr",
  "targa-unmask",
+ "targa-wording",
 ]
 
 [[package]]
@@ -613,6 +623,14 @@ checksum = "4be255bb410488aa10dd55a7240b6ce4f9014c0c076a71bfd1a74070f57ef1fd"
 dependencies = [
  "targa-finding",
  "unicode-normalization",
+]
+
+[[package]]
+name = "targa-wording"
+version = "0.1.0"
+dependencies = [
+ "targa-finding",
+ "targa-unmask",
 ]
 
 [[package]]

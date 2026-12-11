@@ -6,10 +6,12 @@ use targa_finding::{Confidence, Finding, Kind, Span};
 use targa_links::FindOptions;
 use targa_unmask::{findings_with as disguise_findings, unmask_mapped, Unmasked};
 
-use crate::rules::Role;
-use crate::token::tokens;
-use crate::wording::{unmask_options, Matcher};
 use crate::{Profile, ProfileOptions, ProfileReport, Risk, CATEGORIES, FIELDS};
+
+/// The form contacts and links are looked for in a second time.
+fn unmask_options() -> targa_unmask::Options {
+    targa_unmask::Options::thorough()
+}
 
 /// One text field, cut to its limit.
 struct Field<'a> {
@@ -30,26 +32,24 @@ fn cut(text: &str, max: usize) -> &str {
     &text[..end]
 }
 
-/// A wording phrase found in a field, before the profile-wide rules decide
-/// its confidence.
-struct Phrase {
-    field: &'static str,
-    category: usize,
-    span: Span,
-    value: String,
-    strong: bool,
-    /// Why the phrase is mentioned rather than used: `quoted` or
-    /// `warning_context`.
-    held: Option<&'static str>,
-}
-
 /// Everything found before the profile-wide rules.
 #[derive(Default)]
 struct Found {
     findings: Vec<Finding>,
-    phrases: Vec<Phrase>,
-    /// An off-platform ask phrase was seen.
-    asked: bool,
+}
+
+/// Is this a finding of targa-payments?
+pub(crate) fn payment(finding: &Finding) -> bool {
+    finding.kind == Kind::Contact && finding.label.starts_with("payment_")
+}
+
+/// A request that pays a scammer whatever is said around it: a recovery
+/// phrase, gift-card codes, bank or card details.
+fn payment_request(finding: &Finding) -> bool {
+    matches!(
+        finding.label.as_str(),
+        "payment_seed_phrase" | "payment_gift_card" | "payment_bank_account"
+    ) && finding.confidence >= Confidence::Medium
 }
 
 /// Labels of contact findings that name no app: they do not on their own
@@ -166,7 +166,21 @@ fn scan_field(field: &Field<'_>, options: &ProfileOptions, out: &mut Found) {
             // A username is a handle by nature.
             contacts.retain(|f| f.label != PLAIN_HANDLE);
         }
+        if options.payments {
+            // A payment detail says more than the contact it may also be
+            // (the email of a PayPal account, the phone of a Zelle one).
+            let payments = targa_payments::find(text);
+            contacts.retain(|c| {
+                !payments.iter().any(|p| match (c.span, p.span) {
+                    (Some(a), Some(b)) => a.start < b.end && b.start < a.end,
+                    _ => false,
+                })
+            });
+            found.extend(payments);
+        }
         found.extend(contacts);
+    } else if options.payments {
+        found.extend(targa_payments::find(text));
     }
     let links = link_options(options);
     let mut links = both_ways(text, &unmasked, &|t: &str| targa_links::findings_with(t, &links));
@@ -199,84 +213,6 @@ fn scan_field(field: &Field<'_>, options: &ProfileOptions, out: &mut Found) {
         }
     }
     out.findings.extend(found);
-
-    if options.wording && matches!(field.name, "display_name" | "headline" | "bio") {
-        let matcher = Matcher::get();
-        let words = tokens(&unmasked.text);
-        let hits = matcher.hits(&words);
-        let warned = hits.iter().any(|h| h.role == Role::Warning);
-        let quotes = quoted(&unmasked.text);
-        for hit in hits {
-            let (start, end) = (words[hit.first].start, words[hit.end - 1].end);
-            match hit.role {
-                Role::Ask => out.asked = true,
-                Role::Warning => {}
-                Role::Category(category) => {
-                    let held = if quotes.iter().any(|q| q.0 <= start && end <= q.1) {
-                        Some("quoted")
-                    } else if warned {
-                        Some("warning_context")
-                    } else {
-                        None
-                    };
-                    out.phrases.push(Phrase {
-                        field: field.name,
-                        category,
-                        span: unmasked.original_span(start..end),
-                        value: unmasked.text[start..end].to_owned(),
-                        strong: hit.strong,
-                        held,
-                    });
-                }
-            }
-        }
-    }
-}
-
-/// The byte ranges of `text` that stand between quotation marks: “…”, «…»,
-/// „…“, 「…」, 『…』, ‘…’, and "…" or '…' when the mark opens and closes a
-/// stretch of words (not an apostrophe inside a word). At most 300 bytes
-/// each; an unclosed quote quotes nothing.
-fn quoted(text: &str) -> Vec<(usize, usize)> {
-    const MAX: usize = 300;
-    let mut out = Vec::new();
-    let mut open: Option<(usize, char)> = None;
-    let mut prev: Option<char> = None;
-    let mut chars = text.char_indices().peekable();
-    while let Some((at, c)) = chars.next() {
-        let next = chars.peek().map(|&(_, n)| n);
-        if let Some((from, close)) = open {
-            let symmetric_close = matches!(c, '"' | '\'' | '\u{2019}')
-                && !prev.is_some_and(char::is_whitespace)
-                && !next.is_some_and(char::is_alphanumeric);
-            if c == close && (!matches!(c, '"' | '\'' | '\u{2019}') || symmetric_close) {
-                out.push((from, at));
-                open = None;
-            } else if at - from > MAX {
-                open = None;
-            }
-        }
-        if open.is_none() {
-            let close = match c {
-                '\u{201C}' => Some('\u{201D}'),
-                '\u{201E}' => Some('\u{201C}'),
-                '\u{AB}' => Some('\u{BB}'),
-                '\u{300C}' => Some('\u{300D}'),
-                '\u{300E}' => Some('\u{300F}'),
-                '\u{2018}' => Some('\u{2019}'),
-                '"' | '\'' if !prev.is_some_and(char::is_alphanumeric) && next.is_some_and(|n| !n.is_whitespace()) => {
-                    Some(c)
-                }
-                _ => None,
-            };
-            if let Some(close) = close {
-                // The quote starts after the mark.
-                open = Some((at + c.len_utf8(), close));
-            }
-        }
-        prev = Some(c);
-    }
-    out
 }
 
 /// Look-alikes of the protected list: the display name, the username, the
@@ -310,6 +246,8 @@ fn lookalikes(profile: &[Field<'_>], options: &ProfileOptions, found: &mut Found
                 .rsplit_once('@')
                 .and_then(|(_, domain)| protected.check_domain(domain)),
             (Kind::Contact, "phone") => None,
+            // A wallet or a card is not a name.
+            (Kind::Contact, label) if label.starts_with("payment_") => None,
             (Kind::Contact, _) if !finding.value.is_empty() && !allowed_handle(&finding.value) => {
                 protected.check_username(&finding.value)
             }
@@ -367,110 +305,55 @@ fn avatar(_: &Profile, _: &ProfileOptions, _: &mut Found) -> Option<String> {
     None
 }
 
-/// Does this finding show a way to talk elsewhere?
-fn off_platform(finding: &Finding) -> bool {
-    match finding.kind {
-        Kind::Contact => finding.label != PLAIN_HANDLE,
-        Kind::Link | Kind::QrCode => true,
-        _ => false,
+/// The wording of the name, headline and bio, read together by
+/// targa-wording, then raised by what else the profile shows.
+fn wording(fields: &[Field<'_>], options: &ProfileOptions, found: &mut Found) {
+    if !options.wording {
+        return;
     }
-}
-
-/// Does this finding show a messenger, phone or email (not merely a web
-/// page)? Romance wording counts only with one of these or an ask phrase.
-fn messenger(finding: &Finding) -> bool {
-    match finding.kind {
-        Kind::Contact => finding.label != PLAIN_HANDLE,
-        Kind::Link => finding.label != "web",
-        _ => false,
-    }
-}
-
-/// Turns the wording phrases into findings with the profile-wide rule.
-fn wording(found: &mut Found) {
-    let matcher = Matcher::get();
-    let asked = found.asked || found.findings.iter().any(messenger);
-    found
-        .phrases
-        .retain(|p| asked || !matcher.category(p.category).needs_ask);
-    let mut categories: Vec<usize> = found
-        .phrases
+    let parts: Vec<(&str, &str)> = fields
         .iter()
-        .filter(|p| p.held.is_none())
-        .map(|p| p.category)
+        .filter(|f| matches!(f.name, "display_name" | "headline" | "bio"))
+        .map(|f| (f.name, f.text))
         .collect();
-    categories.sort_unstable();
-    let mut counts: Vec<(usize, usize)> = Vec::new();
-    for c in categories {
-        match counts.last_mut() {
-            Some((last, n)) if *last == c => *n += 1,
-            _ => counts.push((c, 1)),
+    if parts.is_empty() {
+        return;
+    }
+    let mut new = targa_wording::find_fields(&parts, &targa_wording::Options::default());
+    // Wording of two kinds, each at medium or more on its own: the profile
+    // is built around a scam.
+    let several = new.iter().filter(|f| counts(f)).count() >= 2;
+    // A payment detail turns low wording into an ask: a wallet next to
+    // "guaranteed daily profit" is where the money goes.
+    let pays = found.findings.iter().any(payment);
+    for finding in &mut new {
+        let held = finding.has_reason("quoted") || finding.has_reason("warning_context");
+        if pays && !held && finding.confidence == Confidence::Low {
+            finding.confidence = Confidence::Medium;
+            add_reason(
+                finding,
+                "payment_detail",
+                "The profile also gives a way to pay: a wallet, a payment handle or a card.",
+            );
         }
     }
-    let several = counts.len() >= 2;
-    let elsewhere = found.findings.iter().any(off_platform);
-    for phrase in std::mem::take(&mut found.phrases) {
-        let category = matcher.category(phrase.category);
-        let mut finding = Finding::new(Kind::Wording, category.name.as_str(), phrase.value)
-            .at(phrase.span)
-            .in_field(phrase.field)
-            .confidence(Confidence::Low)
-            .because(format!("wording_{}", category.name), category.detail.as_str());
-        match phrase.held {
-            Some("quoted") => {
-                add_reason(
-                    &mut finding,
-                    "quoted",
-                    "The phrase stands in quotation marks: it is quoted, not used.",
-                );
-            }
-            Some(_) => add_reason(
-                &mut finding,
-                "warning_context",
-                "The text warns against scams, so the phrase is likely quoted, not used.",
-            ),
-            None => {
-                if phrase.strong {
-                    finding.confidence = Confidence::High;
-                    add_reason(
-                        &mut finding,
-                        "strong_phrase",
-                        "Honest profiles almost never use this phrase.",
-                    );
-                }
-                if several {
-                    finding.confidence = Confidence::High;
-                    add_reason(
-                        &mut finding,
-                        "several_categories",
-                        "The profile uses the wording of more than one kind of scam.",
-                    );
-                }
-                if elsewhere {
-                    finding.confidence = finding.confidence.max(Confidence::Medium);
-                    add_reason(
-                        &mut finding,
-                        "off_platform_contact",
-                        "The profile also gives a way to reach the person elsewhere.",
-                    );
-                }
-                if counts.iter().any(|&(c, n)| c == phrase.category && n >= 2) {
-                    finding.confidence = finding.confidence.max(Confidence::Medium);
-                    add_reason(
-                        &mut finding,
-                        "repeated_wording",
-                        "The profile uses more than one phrase of this kind.",
-                    );
-                }
-            }
+    for finding in &mut new {
+        if several && counts(finding) {
+            finding.confidence = Confidence::High;
+            add_reason(
+                finding,
+                "several_categories",
+                "The profile uses the wording of more than one kind of scam.",
+            );
         }
-        found.findings.push(finding);
     }
+    found.findings.extend(new);
 }
 
-/// A wording finding that counts: not quoted, not in a warning.
+/// A wording finding that counts: at medium or more, so not quoted and not
+/// in a warning (targa-wording holds those at low).
 pub(crate) fn counts(finding: &Finding) -> bool {
-    finding.kind == Kind::Wording && !finding.has_reason("quoted") && !finding.has_reason("warning_context")
+    finding.kind == Kind::Wording && finding.confidence >= Confidence::Medium
 }
 
 /// The overall level, by the rule in the README.
@@ -480,14 +363,21 @@ fn risk(findings: &[Finding]) -> Risk {
     let lookalike_at = |level: Confidence| any(&|f| f.kind == Kind::Lookalike && f.confidence >= level);
     let name_contact = any(&|f| f.has_reason("contact_in_name") && f.confidence == Confidence::High);
     let from_qr = any(&|f| f.has_reason("in_qr_code"));
-    let wording = wording_at(Confidence::Low);
+    let pay_request = any(&payment_request);
+    let wording = wording_at(Confidence::Medium);
     if wording_at(Confidence::High)
         || lookalike_at(Confidence::High)
         || (name_contact && wording)
         || (from_qr && wording)
+        || (pay_request && wording)
     {
         Risk::High
-    } else if wording_at(Confidence::Medium) || lookalike_at(Confidence::Medium) || name_contact || from_qr {
+    } else if wording_at(Confidence::Medium)
+        || lookalike_at(Confidence::Medium)
+        || name_contact
+        || from_qr
+        || pay_request
+    {
         Risk::Medium
     } else if findings.is_empty() {
         Risk::None
@@ -513,8 +403,8 @@ fn risk(findings: &[Finding]) -> Risk {
 ///
 /// let job = report.findings.iter().find(|f| f.kind == Kind::Wording).unwrap();
 /// assert_eq!((job.label.as_str(), job.field.as_deref()), ("job", Some("bio")));
-/// assert_eq!(job.span.unwrap().slice(profile.bio.as_deref().unwrap()), Some("Earn $300/day from home"));
-/// assert_eq!(report.risk, Risk::High);
+/// assert!(job.span.unwrap().slice(profile.bio.as_deref().unwrap()).unwrap().starts_with("Earn $300/day from home"));
+/// assert_eq!(report.risk, Risk::Medium);
 /// ```
 pub fn scan_profile(profile: &Profile, options: &ProfileOptions) -> ProfileReport {
     // The links joined by line breaks, read no further than the limit.
@@ -551,12 +441,13 @@ pub fn scan_profile(profile: &Profile, options: &ProfileOptions) -> ProfileRepor
     }
     let avatar_error = avatar(profile, options, &mut found);
     lookalikes(&fields, options, &mut found);
-    wording(&mut found);
+    wording(&fields, options, &mut found);
 
     let mut findings = found.findings;
     findings.retain(|f| {
         f.confidence >= options.min_confidence
             && match f.kind {
+                Kind::Contact if payment(f) => options.payments,
                 Kind::Contact => options.contacts,
                 Kind::Link => options.links,
                 _ => true,
@@ -583,13 +474,6 @@ pub fn scan_profile(profile: &Profile, options: &ProfileOptions) -> ProfileRepor
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn quotes() {
-        let text = "red flags: 'guaranteed returns', «доход», “free usdt” and don't say it's fine; \"open";
-        let found: Vec<&str> = quoted(text).into_iter().map(|(a, b)| &text[a..b]).collect();
-        assert_eq!(found, ["guaranteed returns", "доход", "free usdt"]);
-    }
 
     #[test]
     fn cut_keeps_characters_whole() {

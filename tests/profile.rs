@@ -66,39 +66,69 @@ fn disguised_contacts_are_found_after_unmasking() {
 
 #[test]
 fn wording_confidence_follows_the_rule() {
-    // One phrase on its own: low.
-    let found = report(&Profile::new().bio("simple tasks"));
+    // A few words on their own: low, and they do not count.
+    let found = report(&Profile::new().bio("free usdt"));
     assert_eq!(found.findings[0].confidence, Confidence::Low);
-    assert!(found.findings[0].has_reason("wording_job"));
+    assert!(found.findings[0].has_reason("wording_giveaway"));
+    assert!(found.categories().is_empty());
     assert_eq!(found.risk, Risk::Low);
 
-    // The phrase and a way to talk elsewhere: medium.
-    let found = report(&Profile::new().bio("simple tasks, write to t.me/jobs_now_demo"));
+    // A job pitch with an amount and a way to get paid: medium.
+    let found = report(&Profile::new().bio("Earn $300/day from home, just like videos and get paid!"));
     let wording = found.findings.iter().find(|f| f.kind == Kind::Wording).unwrap();
     assert_eq!(wording.confidence, Confidence::Medium);
-    assert!(wording.has_reason("off_platform_contact"));
     assert_eq!(found.risk, Risk::Medium);
 
+    // Low wording and a way to pay: medium.
+    let found = report(&Profile::new().bio("free usdt, wallet TJCnKsPa7y5okkXvQAidZBzqx3QyQ6sxMW"));
+    let wording = found.findings.iter().find(|f| f.kind == Kind::Wording).unwrap();
+    assert_eq!(wording.confidence, Confidence::Medium);
+    assert!(wording.has_reason("payment_detail"));
+
     // Two categories: high.
-    let found = report(&Profile::new().bio("simple tasks and free usdt"));
-    assert!(found
-        .findings
+    let found = report(&Profile::new().bio("guaranteed profit. Earn $300/day from home with simple tasks"));
+    let wording: Vec<_> = found.findings.iter().filter(|f| f.kind == Kind::Wording).collect();
+    assert_eq!(wording.len(), 2);
+    assert!(wording
         .iter()
         .all(|f| f.confidence == Confidence::High && f.has_reason("several_categories")));
     assert_eq!(found.risk, Risk::High);
 
-    // A strong phrase: high.
+    // Strong wording alone: high.
     let found = report(&Profile::new().bio("lucro garantido"));
     assert_eq!(found.findings[0].confidence, Confidence::High);
-    assert!(found.findings[0].has_reason("strong_phrase"));
+    assert_eq!(found.risk, Risk::High);
 }
 
 #[test]
-fn romance_needs_an_ask() {
-    let widower = Profile::new().bio("I am a widower, God fearing, looking for an honest woman.");
-    assert!(report(&widower).findings.is_empty());
-    let asking = widower.clone().headline("I rarely come here, text me on hangouts");
-    assert_eq!(report(&asking).categories(), ["romance"]);
+fn payment_details() {
+    let found = report(
+        &Profile::new()
+            .display_name("Ana | zelle 646-555-0177")
+            .bio("tips: paypal.me/ana_demo"),
+    );
+    let zelle = &found.findings[0];
+    assert_eq!(
+        (zelle.label.as_str(), zelle.value.as_str()),
+        ("payment_zelle", "6465550177")
+    );
+    assert!(zelle.has_reason("contact_in_name") && zelle.confidence == Confidence::High);
+    // The phone is reported once, as the payment detail.
+    assert!(found.findings.iter().all(|f| f.label != "phone"));
+    assert!(found
+        .findings
+        .iter()
+        .any(|f| f.label == "payment_paypal" && f.value == "ana_demo"));
+
+    // Asking for a recovery phrase is medium on its own.
+    let found = report(&Profile::new().bio("Wallet support. Enter your 12-word recovery phrase to verify your wallet"));
+    assert!(found.findings.iter().any(|f| f.label == "payment_seed_phrase"));
+    assert!(found.risk >= Risk::Medium);
+
+    // A wallet is not a look-alike of a protected name.
+    let options = ProfileOptions::new().protected(Protected::new(["binance"]));
+    let found = scan_profile(&Profile::new().bio("BTC 1BoatSLRHtKNngkdXEeobR76b53LETtpyT"), &options);
+    assert!(found.findings.iter().all(|f| f.kind != Kind::Lookalike));
 }
 
 #[test]
@@ -115,11 +145,14 @@ fn five_languages() {
         ("guaranteed profit", "investment"),
         ("ganancias garantizadas", "investment"),
         ("ganhe R$300 por dia", "job"),
-        ("накрутка подписчиков", "account_sale"),
-        ("免费领USDT", "giveaway"),
-        ("incall outcall", "adult"),
+        ("накрутка подписчиков, продажа аккаунтов оптом, дешево", "account_sale"),
+        ("免费领USDT空投，立即领取", "giveaway"),
+        ("incall outcall, rates by dm", "adult"),
     ] {
-        assert_eq!(report(&Profile::new().bio(text)).categories(), [category], "{text}");
+        assert!(
+            report(&Profile::new().bio(text)).categories().contains(&category),
+            "{text}"
+        );
     }
 }
 
@@ -191,7 +224,7 @@ fn report_helpers() {
     let found = report(
         &Profile::new()
             .display_name("Mia")
-            .bio("buy followers, free usdt")
+            .bio("buy followers and likes, cheap instagram accounts. Free usdt airdrop, claim your bonus now")
             .link("https://t.me/mia_demo"),
     );
     assert_eq!(found.categories(), ["giveaway", "account_sale"]);
@@ -280,7 +313,9 @@ mod qr {
         assert!(link.has_reason("in_qr_code") && link.span.is_none());
         assert_eq!(found.risk, Risk::Medium);
 
-        let with_wording = Profile::new().bio("free usdt").avatar(code("https://t.me/+AbCdEf123"));
+        let with_wording = Profile::new()
+            .bio("free usdt airdrop, claim your bonus now")
+            .avatar(code("https://t.me/+AbCdEf123"));
         assert_eq!(report(&with_wording).risk, Risk::High);
     }
 

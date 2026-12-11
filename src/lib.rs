@@ -41,7 +41,11 @@
 //!   ([targa-unmask](https://docs.rs/targa-unmask)).
 //! - Look-alikes of the names and domains you protect
 //!   ([targa-lookalike](https://docs.rs/targa-lookalike)).
-//! - Scam wording in six categories and five languages: [`CATEGORIES`].
+//! - Scam wording in ten categories and five languages
+//!   ([targa-wording](https://docs.rs/targa-wording)): [`CATEGORIES`].
+//! - Payment details: checked crypto addresses, recovery phrases, payment
+//!   handles, gift-card requests, IBANs, card numbers
+//!   ([targa-payments](https://docs.rs/targa-payments)).
 //! - With the `qr` feature, QR codes in the avatar
 //!   ([targa-qr](https://docs.rs/targa-qr)), and the contacts and links they
 //!   carry.
@@ -52,11 +56,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
-mod json;
-mod rules;
 mod scan;
-mod token;
-mod wording;
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -73,14 +73,14 @@ pub use scan::scan_profile;
 #[doc = include_str!("../README.md")]
 struct ReadmeExamples;
 
-/// The wording categories, as they appear in a wording finding's `label` and
-/// in its reason code `wording_<category>`.
+/// The wording categories of targa-wording, as they appear in a wording
+/// finding's `label` and in its reason code `wording_<category>`.
 ///
 /// ```
-/// assert_eq!(targa_profile::CATEGORIES.len(), 6);
+/// assert_eq!(targa_profile::CATEGORIES.len(), 10);
 /// assert!(targa_profile::CATEGORIES.contains(&"account_sale"));
 /// ```
-pub const CATEGORIES: [&str; 6] = ["investment", "romance", "job", "giveaway", "adult", "account_sale"];
+pub const CATEGORIES: [&str; 10] = targa_wording::CATEGORIES;
 
 /// The fields a finding can be in, in the order findings are reported.
 ///
@@ -335,6 +335,9 @@ pub struct ProfileOptions {
     pub links: bool,
     /// Report scam wording. On by default.
     pub wording: bool,
+    /// Report payment details (findings with a `payment_` label). On by
+    /// default, and counted like contacts when off.
+    pub payments: bool,
     /// Scan the avatar for QR codes. On by default when the `qr` feature is.
     #[cfg(feature = "qr")]
     pub qr: bool,
@@ -356,6 +359,7 @@ impl Default for ProfileOptions {
             contacts: true,
             links: true,
             wording: true,
+            payments: true,
             #[cfg(feature = "qr")]
             qr: true,
             #[cfg(feature = "qr")]
@@ -464,6 +468,19 @@ impl ProfileOptions {
         self
     }
 
+    /// Turns payment findings on or off.
+    ///
+    /// ```
+    /// use targa_profile::{scan_profile, Profile, ProfileOptions};
+    /// let profile = Profile::new().bio("tips: paypal.me/ana_demo");
+    /// assert!(scan_profile(&profile, &ProfileOptions::new().payments(false)).findings.iter().all(|f| !f.label.starts_with("payment_")));
+    /// ```
+    #[must_use]
+    pub fn payments(mut self, on: bool) -> Self {
+        self.payments = on;
+        self
+    }
+
     /// Turns the avatar scan on or off.
     ///
     /// ```
@@ -498,7 +515,7 @@ impl ProfileOptions {
     /// ```
     /// use targa_profile::{scan_profile, Confidence, Profile, ProfileOptions};
     ///
-    /// let profile = Profile::new().bio("simple tasks");
+    /// let profile = Profile::new().bio("free usdt");
     /// assert_eq!(scan_profile(&profile, &ProfileOptions::new()).findings.len(), 1);
     /// let sure = ProfileOptions::new().min_confidence(Confidence::Medium);
     /// assert!(scan_profile(&profile, &sure).findings.is_empty());
@@ -616,14 +633,15 @@ impl ProfileReport {
         out
     }
 
-    /// The wording categories found, each once, in the order of
-    /// [`CATEGORIES`]. Phrases that are only quoted (reasons `quoted` and
-    /// `warning_context`) do not count.
+    /// The wording categories found at medium or high, each once, in the
+    /// order of [`CATEGORIES`]. Low wording (a few words, or wording that is
+    /// quoted or warned against) does not count.
     ///
     /// ```
     /// use targa_profile::{scan_profile, Profile, ProfileOptions};
     ///
-    /// let report = scan_profile(&Profile::new().bio("buy followers, free usdt"), &ProfileOptions::new());
+    /// let bio = "Buy followers and likes, cheap instagram accounts. Free usdt airdrop, claim your bonus now";
+    /// let report = scan_profile(&Profile::new().bio(bio), &ProfileOptions::new());
     /// assert_eq!(report.categories(), ["giveaway", "account_sale"]);
     /// ```
     pub fn categories(&self) -> Vec<&'static str> {

@@ -6,6 +6,42 @@ All notable changes to this crate are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
+### Changed
+
+- Scam wording now comes from
+  [targa-wording](https://github.com/targaxyz/targa-wording-rs): ten
+  categories instead of six (`marketplace`, `impersonation`, `phishing` and
+  `extortion` added), weighted signal families instead of phrase lists, and
+  the name, headline and bio read together. `CATEGORIES` has ten entries.
+  Wording findings carry `signal_<family>` reasons; their `value` lists the
+  terms that counted.
+- Only wording at `Medium` or more counts for `categories()` and the risk;
+  `Low` wording is still reported. The `strong_phrase` and
+  `repeated_wording` reasons are gone (targa-wording scores both); the
+  `off_platform_contact` raise is gone, as most honest profiles carry a
+  link. Quoted and warned-against wording stays at `Low` as before.
+- The wording rule files under `data/wording/`, the build script and the
+  JSON reader are removed.
+
+### Added
+
+- Payment details from
+  [targa-payments](https://github.com/targaxyz/targa-payments-rs) in every
+  text field: checked crypto addresses, recovery phrases, payment handles
+  and links, gift-card requests, IBANs, masked card numbers, requests for
+  bank details (`Kind::Contact`, `payment_*` labels). A contact that is also
+  a payment detail is reported once, as the payment detail. Payment details
+  are never checked as look-alikes.
+- `ProfileOptions::payments` (on by default).
+- Risk rules: a request for a recovery phrase, gift-card codes or bank
+  details makes a profile `medium`, and `high` with wording. `Low` wording
+  next to a payment detail is raised to `Medium` (reason `payment_detail`).
+- Measured: `scam_profiles_2.json` 51.7% → 88.3% of expected categories
+  found (70.8% at `Medium` or more), honest profiles at `medium` or more
+  1 of 287 and 1 of 120.
+
 ## [0.1.2] - 2026-12-11
 
 ### Changed
