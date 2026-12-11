@@ -6,6 +6,14 @@ All notable changes to this crate are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-11
+
+### Changed
+
+- Examples, docs and tests use only fictional contacts: example domains,
+  sample mailboxes, demo handles and fictional phone ranges. No change to the
+  library.
+
 ## [0.1.1] - 2026-12-11
 
 ### Changed
