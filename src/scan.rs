@@ -325,22 +325,6 @@ fn wording(fields: &[Field<'_>], options: &ProfileOptions, found: &mut Found) {
     // Wording of two kinds, each at medium or more on its own: the profile
     // is built around a scam.
     let several = new.iter().filter(|f| counts(f)).count() >= 2;
-    // Phishing wording (a threat to the account or a step to verify) sends
-    // the reader to a link; in a profile the link sits in its own field,
-    // where the wording cannot see it.
-    let linked = found.findings.iter().any(|f| f.kind == Kind::Link);
-    for finding in &mut new {
-        let held = finding.has_reason("quoted") || finding.has_reason("warning_context");
-        let anchored = finding.has_reason("signal_account_threat") || finding.has_reason("signal_verify_action");
-        if linked && !held && anchored && finding.label == "phishing" && finding.confidence == Confidence::Low {
-            finding.confidence = Confidence::Medium;
-            add_reason(
-                finding,
-                "phishing_link",
-                "The profile also carries a link, where phishing wording sends the reader.",
-            );
-        }
-    }
     for finding in &mut new {
         if several && counts(finding) {
             finding.confidence = Confidence::High;

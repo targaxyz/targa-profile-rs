@@ -9,7 +9,11 @@ All notable changes to this crate are documented here. The format is based on
 ### Changed
 
 - Wording now includes targa-wording's trained model, which reaches
-  persona-only scam profiles that the rules held at `Low`. The bundled
+  persona-only scam profiles that the rules held at `Low`.
+- The `phishing_link` raise (`Low` phishing wording plus any link) is gone:
+  with the model it only raised honest support and seller profiles that
+  warn about parcel fees (on a set from an unseen writer: honest profiles
+  at `medium` or more 2.3% → 0.3%, scam 82.7% → 82.0%). The bundled
   corpora are training data for that model, so their rates in `cargo test`
   show fit; targa-wording's `data/MODEL.md` gives the held-out figures.
 
@@ -45,9 +49,7 @@ All notable changes to this crate are documented here. The format is based on
 - Risk rules: payment details never raise the risk on their own (an IBAN
   for invoices, a warning that names a recovery phrase); a request for a
   recovery phrase, gift-card codes or bank details makes wording at
-  `Medium` a `high` risk. Phishing wording at `Low` that threatens the
-  account or asks to verify is raised to `Medium` when the profile carries
-  a link (reason `phishing_link`), as the link sits in its own field.
+  `Medium` a `high` risk.
 - Measured: `scam_profiles_2.json` 51.7% → 88.3% of expected categories
   found (66.7% at `Medium` or more), honest profiles at `medium` or more
   1 of 287 and 1 of 120. On a third set from another writer (300 scam and

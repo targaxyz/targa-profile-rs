@@ -120,7 +120,6 @@ across the whole profile:
 
 | Rule | Confidence | Reason |
 |---|---|---|
-| Phishing wording at `Low` that threatens the account or asks to verify (not quoted, not warned against), and a link anywhere in the profile | `Medium` | `phishing_link` |
 | Wording of two or more categories, each at `Medium` or more | `High` | `several_categories` |
 
 A contact or payment detail in the display name is `High` (a bare @handle
@@ -147,24 +146,25 @@ Measured on the corpora under `tests/` (see [Limits](#limits)):
 
 | Corpus | Profiles | 0.2.0 | 0.1 |
 |---|---|---|---|
-| `innocent_profiles.json` | 287 honest (en, es, pt, ru, zh) | risk `medium` or `high`: 1 (0.3%) | 0 |
-| `scam_profiles.json` | 280 scams, 34% disguised | expected category at `Medium` or more: 83.3%, at any level: 95.5%; risk `medium` or `high`: 85.7% | found 95.1% (any level); risk 93.6% |
-| `innocent_profiles_2.json` | 120 honest, built to be hard | risk `medium` or `high`: 1 (0.8%) | 1 (0.8%) |
-| `scam_profiles_2.json` | 120 scams, 44% disguised | expected category at `Medium` or more: 66.7%, at any level: 88.3%; risk `medium` or `high`: 68.3% | found 51.7%; risk 37.5% |
+| `innocent_profiles.json` | 287 honest (en, es, pt, ru, zh) | risk `medium` or `high`: 0 | 0 |
+| `scam_profiles.json` | 280 scams, 34% disguised | expected category at `Medium` or more: 97.6%, at any level: 99.3%; risk `medium` or `high`: 98.2% | found 95.1% (any level); risk 93.6% |
+| `innocent_profiles_2.json` | 120 honest, built to be hard | risk `medium` or `high`: 0 | 1 (0.8%) |
+| `scam_profiles_2.json` | 120 scams, 44% disguised | expected category at `Medium` or more: 95.8%, at any level: 99.2%; risk `medium` or `high`: 95.8% | found 51.7%; risk 37.5% |
 
 Both pairs were written by people who had not seen the rules. In 0.1 the
 second scam file was held out, and 51.7% was the honest estimate on new
-scam text. In 0.2.0 the wording comes from targa-wording, whose rules were
-written with all four files in view, so these figures show what was
-learnt, not a held-out estimate. targa-wording measured itself once on a
-set-aside corpus written before its rules: 91.0% of scam texts found, 72%
-at `Medium` or more, and 1.5% of hard honest texts at `Medium` or more.
-In 0.1 a phrase on its own counted; in 0.2.0 only wording at `Medium` or
-more counts, which is why "any level" and "at `Medium` or more" differ.
+scam text. In 0.2.0 these files are training data for targa-wording's
+model, so the figures show fit, not a held-out estimate. The held-out
+estimate is a set of 300 scam and 300 honest profiles from a writer whose
+work was kept out of training. On it, 81.0% of scam profiles and 0.3% of
+honest ones reach risk `medium` or more (rules alone: 63.7% and 2.3% for
+wording). targa-wording's `data/MODEL.md` has the details. In 0.1 a phrase
+on its own counted; in 0.2.0 only wording at `Medium` or more counts.
 
-The two honest profiles at `medium` are listed in `tests/corpus.rs` with
-the reason: a shop that pays per shared order and gives a WeChat number, and
-an adviser naming a monthly yield with a WhatsApp number.
+Two honest profiles were known alarms before the model and stay listed in
+`tests/corpus.rs`: a shop that pays per shared order and gives a WeChat
+number, and an adviser who names a monthly yield and gives a WhatsApp
+number. Neither reaches `medium` now.
 
 The corpora are kept in [targa-testdata](https://github.com/targaxyz/targa-testdata), which holds the same files for every port of the tools; `tests/` carries a byte-for-byte copy.
 
