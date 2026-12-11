@@ -161,12 +161,12 @@ Measured on the corpora under `tests/` (see [Limits](#limits)):
 | `innocent_profiles.json` | 287 honest (en, es, pt, ru, zh) | risk `medium` or `high`: 0 |
 | `scam_profiles.json` | 280 scams, 34% disguised | expected category found: 95.1%; risk `medium` or `high`: 93.6% |
 | `innocent_profiles_2.json` (held out) | 120 honest, built to be hard | risk `medium` or `high`: 1 (0.8%) |
-| `scam_profiles_2.json` (held out) | 120 scams, 44% disguised | expected category found: 50.0%; risk `medium` or `high`: 36.7% |
+| `scam_profiles_2.json` (held out) | 120 scams, 44% disguised | expected category found: 51.7%; risk `medium` or `high`: 37.5% |
 
 The first pair was written by people who had not seen the rules; the first
 run on it found 65.2% with no false alarm, and the misses then led to more
 phrases. The second pair was written later, again without the rules, and
-its scam profiles were never used to tune them: 50% is what to expect on
+its scam profiles were never used to tune them: about half is what to expect on
 scam text the rules were not built around. Its honest profiles were used
 once (10 of 120 were raised by people quoting scam phrases to warn against
 them, which led to the `quoted` and `warning_context` rules).
