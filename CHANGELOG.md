@@ -6,6 +6,16 @@ All notable changes to this crate are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-11
+
+### Changed
+
+- Test corpora now use fictional or unassigned phone ranges, example domains,
+  sample mailboxes and demo handles, so no test entry can point at a real
+  person or account. Their shared home is
+  [targa-testdata](https://github.com/targaxyz/targa-testdata). No change to
+  the library.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added
@@ -40,5 +50,6 @@ All notable changes to this crate are documented here. The format is based on
   limits, rules matched without regular expressions, a test with
   pathological inputs and a fuzz target.
 
-[Unreleased]: https://github.com/targaxyz/targa-profile-rs/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/targaxyz/targa-profile-rs/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/targaxyz/targa-profile-rs/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/targaxyz/targa-profile-rs/releases/tag/v0.1.0
