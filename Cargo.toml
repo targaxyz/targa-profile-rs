@@ -1,0 +1,62 @@
+[package]
+name = "targa-profile"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.71"
+description = "Check user profiles for spam, scams and abuse: contacts and links parked in names and bios, disguised text, look-alikes of protected names, scam wording in five languages, QR codes in avatars."
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/targaxyz/targa-profile-rs"
+homepage = "https://targa.dev/developers"
+documentation = "https://docs.rs/targa-profile"
+authors = ["Targa"]
+keywords = ["spam", "scam", "moderation", "profile", "trust-safety"]
+categories = ["text-processing"]
+build = "build.rs"
+include = [
+    "/src",
+    "/tests",
+    "/data",
+    "/build.rs",
+    "/examples",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/LICENSE",
+]
+
+[features]
+default = []
+# QR codes in the avatar, through targa-qr (pulls in image decoding; needs
+# Rust 1.85.1).
+qr = ["dep:targa-qr"]
+# Deserialize a profile from JSON; serialize and deserialize the report.
+serde = [
+    "dep:serde",
+    "targa-finding/serde",
+    "targa-contacts/serde",
+    "targa-links/serde",
+    "targa-lookalike/serde",
+    "targa-unmask/serde",
+    "targa-qr?/serde",
+]
+
+[dependencies]
+targa-finding = "0.1"
+targa-unmask = "0.2"
+targa-contacts = "0.1"
+targa-links = "0.2"
+targa-lookalike = "0.3"
+targa-qr = { version = "0.1", optional = true }
+serde = { version = "1.0.103", features = ["derive"], optional = true }
+
+[dev-dependencies]
+serde_json = "1"
+qrcode = { version = "0.14", default-features = false }
+
+# The tests replay two corpora; optimized, they take a few seconds. Overflow
+# checks and debug assertions stay on.
+[profile.test]
+opt-level = 2
+
+[package.metadata.docs.rs]
+all-features = true
