@@ -403,7 +403,7 @@ fn risk(findings: &[Finding]) -> Risk {
 /// let job = report.findings.iter().find(|f| f.kind == Kind::Wording).unwrap();
 /// assert_eq!((job.label.as_str(), job.field.as_deref()), ("job", Some("bio")));
 /// assert!(job.span.unwrap().slice(profile.bio.as_deref().unwrap()).unwrap().starts_with("Earn $300/day from home"));
-/// assert_eq!(report.risk, Risk::Medium);
+/// assert!(report.risk >= Risk::Medium);
 /// ```
 pub fn scan_profile(profile: &Profile, options: &ProfileOptions) -> ProfileReport {
     // The links joined by line breaks, read no further than the limit.

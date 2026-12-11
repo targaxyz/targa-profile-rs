@@ -6,6 +6,13 @@ All notable changes to this crate are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Wording now includes targa-wording's trained model, which reaches
+  persona-only scam profiles that the rules held at `Low`. The bundled
+  corpora are training data for that model, so their rates in `cargo test`
+  show fit; targa-wording's `data/MODEL.md` gives the held-out figures.
+
 ## [0.2.0] - 2026-12-11
 
 ### Changed

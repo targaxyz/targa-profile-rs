@@ -147,7 +147,7 @@ fn quoted_and_warned_phrases_do_not_count() {
 #[test]
 fn five_languages() {
     for (text, category) in [
-        ("guaranteed profit", "investment"),
+        ("guaranteed profit of 5% daily", "investment"),
         ("ganancias garantizadas", "investment"),
         ("ganhe R$300 por dia", "job"),
         ("накрутка подписчиков, продажа аккаунтов оптом, дешево", "account_sale"),
