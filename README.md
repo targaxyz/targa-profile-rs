@@ -160,7 +160,7 @@ Measured on the corpora under `tests/` (see [Limits](#limits)):
 |---|---|---|
 | `innocent_profiles.json` | 287 honest (en, es, pt, ru, zh) | risk `medium` or `high`: 0 |
 | `scam_profiles.json` | 280 scams, 34% disguised | expected category found: 95.1%; risk `medium` or `high`: 93.6% |
-| `innocent_profiles_2.json` (held out) | 120 honest, built to be hard | risk `medium` or `high`: 1 (0.8%) |
+| `innocent_profiles_2.json` (used once for tuning) | 120 honest, built to be hard | risk `medium` or `high`: 1 (0.8%) |
 | `scam_profiles_2.json` (held out) | 120 scams, 44% disguised | expected category found: 51.7%; risk `medium` or `high`: 37.5% |
 
 The first pair was written by people who had not seen the rules; the first
@@ -169,7 +169,10 @@ phrases. The second pair was written later, again without the rules, and
 its scam profiles were never used to tune them: about half is what to expect on
 scam text the rules were not built around. Its honest profiles were used
 once (10 of 120 were raised by people quoting scam phrases to warn against
-them, which led to the `quoted` and `warning_context` rules).
+them, which led to the `quoted` and `warning_context` rules), so they are
+not held out any more: only `scam_profiles_2.json` is.
+
+The corpora are kept in [targa-testdata](https://github.com/targaxyz/targa-testdata), which holds the same files for every port of the tools; `tests/` carries a byte-for-byte copy.
 
 ## Options
 
