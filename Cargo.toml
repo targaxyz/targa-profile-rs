@@ -45,8 +45,8 @@ targa-unmask = "0.2"
 targa-contacts = "0.1"
 targa-links = "0.2"
 targa-lookalike = "0.3"
-targa-wording = { version = "0.1", path = "../targa-wording-rs" }
-targa-payments = { version = "0.1", path = "../targa-payments-rs" }
+targa-wording = "0.1"
+targa-payments = "0.1"
 targa-qr = { version = "0.1", optional = true }
 serde = { version = "1.0.103", features = ["derive"], optional = true }
 

@@ -581,6 +581,8 @@ dependencies = [
 [[package]]
 name = "targa-payments"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cfdd08157641ac830c63b21bfff54fe2bc2159a8a064aa58bdac6f126bb1d7b9"
 dependencies = [
  "targa-finding",
  "targa-unmask",
@@ -628,6 +630,8 @@ dependencies = [
 [[package]]
 name = "targa-wording"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "477e55a6e7a4b91287a85221f99b97cd5b8e3afc076b000093302afc84bb4daf"
 dependencies = [
  "targa-finding",
  "targa-unmask",
