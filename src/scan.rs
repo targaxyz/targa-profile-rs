@@ -508,7 +508,7 @@ fn risk(findings: &[Finding]) -> Risk {
 ///
 /// let profile = Profile::new()
 ///     .display_name("Anna")
-///     .bio("Earn $300/day from home, just like videos and get paid! Write to t.me/anna_jobs");
+///     .bio("Earn $300/day from home, just like videos and get paid! Write to t.me/anna_jobs_demo");
 /// let report = scan_profile(&profile, &ProfileOptions::default());
 ///
 /// let job = report.findings.iter().find(|f| f.kind == Kind::Wording).unwrap();

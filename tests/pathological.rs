@@ -33,7 +33,7 @@ const PIECES: &[&str] = &[
     "wa.me/1",
     "https://",
     "a.co ",
-    "a@b.co ",
+    "a@example.com ",
     "+1 ",
     "f r e e ",
     "fr\u{200b}ee ",

@@ -565,7 +565,7 @@ impl fmt::Display for Risk {
 /// ```
 /// use targa_profile::{scan_profile, Confidence, Profile, ProfileOptions, Risk};
 ///
-/// let profile = Profile::new().bio("Crypto signals. Telegram: @fx_mike").link("https://t.me/fx_mike");
+/// let profile = Profile::new().bio("Crypto signals. Telegram: @fx_mike_demo").link("https://t.me/fx_mike_demo");
 /// let report = scan_profile(&profile, &ProfileOptions::default());
 /// assert_eq!(report.risk, Risk::Medium);
 /// assert_eq!(report.max_confidence(), Some(Confidence::High));

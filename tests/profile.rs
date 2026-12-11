@@ -11,11 +11,11 @@ fn report(profile: &Profile) -> targa_profile::ProfileReport {
 #[test]
 fn every_finding_has_a_field_and_a_span_in_it() {
     let profile = Profile::new()
-        .display_name("Ｍｉｋｅ 📈 tg @mike_fx")
-        .username("mike_fx_9125550187")
+        .display_name("Ｍｉｋｅ 📈 tg @mike_fx_demo")
+        .username("mike_fx_demo_9125550187")
         .headline("Forex signals | VIP")
-        .bio("G u a r a n t e e d profit 💰 write to t . me/mike_fx or mike(at)example(dot)com")
-        .link("https://bit.ly/mike-fx")
+        .bio("G u a r a n t e e d profit 💰 write to t . me/mike_fx_demo or mike(at)example(dot)com")
+        .link("https://bit.ly/mike-fx-demo")
         .link("https://example.org");
     let found = report(&profile);
     assert!(!found.findings.is_empty());
@@ -73,7 +73,7 @@ fn wording_confidence_follows_the_rule() {
     assert_eq!(found.risk, Risk::Low);
 
     // The phrase and a way to talk elsewhere: medium.
-    let found = report(&Profile::new().bio("simple tasks, write to t.me/jobs_now"));
+    let found = report(&Profile::new().bio("simple tasks, write to t.me/jobs_now_demo"));
     let wording = found.findings.iter().find(|f| f.kind == Kind::Wording).unwrap();
     assert_eq!(wording.confidence, Confidence::Medium);
     assert!(wording.has_reason("off_platform_contact"));
@@ -167,7 +167,7 @@ fn allow_list_applies_everywhere() {
 fn options_turn_checks_off() {
     let profile = Profile::new()
         .display_name("Pаvel") // Cyrillic "а"
-        .bio("free usdt at t.me/x_promo, call +1 912 555 0100")
+        .bio("free usdt at t.me/x_promo_demo, call +1 912 555 0100")
         .link("https://example.org");
     let all = report(&profile);
     for kind in [Kind::Disguise, Kind::Wording, Kind::Contact, Kind::Link] {
@@ -192,7 +192,7 @@ fn report_helpers() {
         &Profile::new()
             .display_name("Mia")
             .bio("buy followers, free usdt")
-            .link("https://t.me/mia"),
+            .link("https://t.me/mia_demo"),
     );
     assert_eq!(found.categories(), ["giveaway", "account_sale"]);
     assert_eq!(found.max_confidence(), Some(Confidence::High));
@@ -226,15 +226,15 @@ fn long_fields_are_cut() {
 fn json_from_any_app() {
     let json = r#"{
         "name": "Mike | WhatsApp +1 912 555 0187",
-        "screen_name": "mike_fx",
+        "screen_name": "mike_fx_demo",
         "title": null,
         "about": "guaranteed profit",
-        "urls": ["https://t.me/mike_fx"],
+        "urls": ["https://t.me/mike_fx_demo"],
         "avatar": "https://cdn.example.com/a.png",
         "followers": 12
     }"#;
     let profile: Profile = serde_json::from_str(json).unwrap();
-    assert_eq!(profile.username.as_deref(), Some("mike_fx"));
+    assert_eq!(profile.username.as_deref(), Some("mike_fx_demo"));
     assert_eq!(profile.links.len(), 1);
     assert!(profile.avatar.is_none());
     let found = report(&profile);

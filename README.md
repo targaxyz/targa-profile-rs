@@ -34,10 +34,10 @@ use targa_profile::{scan_profile, Profile, ProfileOptions, Risk};
 // Any app's JSON: keys such as "name", "screen_name", "about" and "urls" are understood.
 let json = r#"{
     "name": "Mike | WhatsApp +1 912 555 0187",
-    "screen_name": "mike_fx",
+    "screen_name": "mike_fx_demo",
     "title": "Forex account manager",
     "about": "GUARANTEED 30% weekly profit 💰 DM me to earn",
-    "urls": ["https://t.me/mike_fx"]
+    "urls": ["https://t.me/mike_fx_demo"]
 }"#;
 let profile: Profile = serde_json::from_str(json).unwrap();
 let report = scan_profile(&profile, &ProfileOptions::default());
